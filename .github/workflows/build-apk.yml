@@ -1,4 +1,4 @@
-name: Build Hand Motion Android APK
+name: Build Hand Motion 2-Finger APK
 
 on:
   push:
@@ -13,28 +13,31 @@ jobs:
       - name: 1. Checkout Repository
         uses: actions/checkout@v4
 
-      - name: 2. Unzip & Find Project Folder
+      - name: 2. Locate or Unzip Android Project
         id: locate
         run: |
           echo "=== Repo Root Contents ==="
           ls -la
           FOUND=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
           if [ -z "$FOUND" ]; then
-            ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
+            ZIP_FILE=$(find . -maxdepth 2 -type f -name "*TwoFinger*.zip" | head -n 1)
+            if [ -z "$ZIP_FILE" ]; then
+              ZIP_FILE=$(ls -t *.zip 2>/dev/null | head -n 1 || true)
+            fi
             if [ -n "$ZIP_FILE" ]; then
-              echo "ZIP mili: $ZIP_FILE — ise extract kar rahe hain..."
+              echo "Extracting ZIP: $ZIP_FILE"
               mkdir -p extracted_project
               unzip -oq "$ZIP_FILE" -d extracted_project
               FOUND=$(find ./extracted_project -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
             fi
           fi
           if [ -z "$FOUND" ]; then
-            echo "ERROR: Na settings.gradle.kts mila, na koi sahi Android ZIP!"
+            echo "ERROR: settings.gradle.kts nahi mila! Kripya sahi ZIP upload karein."
             find . -maxdepth 3
             exit 1
           fi
           PROJECT_DIR=$(dirname "$FOUND")
-          echo "Project found at: $PROJECT_DIR"
+          echo "Project directory: $PROJECT_DIR"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: 3. Set up JDK 17
@@ -48,7 +51,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: 5. Ensure MediaPipe hand_landmarker.task model is present
+      - name: 5. Download MediaPipe hand_landmarker.task model
         run: |
           MODEL_DIR="${{ steps.locate.outputs.project_dir }}/app/src/main/assets"
           mkdir -p "$MODEL_DIR"
@@ -58,7 +61,7 @@ jobs:
             curl -fSL -o "$MODEL_PATH" \
               "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
           else
-            echo "Model already exists in assets."
+            echo "Model already present."
           fi
           ls -lh "$MODEL_PATH"
 
@@ -69,6 +72,6 @@ jobs:
       - name: 7. Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HandMotion-Debug-APK
+          name: HandMotion-2Finger-APK
           path: ${{ steps.locate.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
