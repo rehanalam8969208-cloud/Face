@@ -13,14 +13,23 @@ jobs:
       - name: 1. Checkout Repository
         uses: actions/checkout@v4
 
-      - name: 2. Find Gradle project folder
+      - name: 2. Unzip & Find Project Folder
         id: locate
         run: |
           echo "=== Repo Root Contents ==="
           ls -la
           FOUND=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
           if [ -z "$FOUND" ]; then
-            echo "ERROR: settings.gradle.kts nahi mila! Kripya poori ZIP extract karke saari files upload karein."
+            ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "ZIP mili: $ZIP_FILE — ise extract kar rahe hain..."
+              mkdir -p extracted_project
+              unzip -oq "$ZIP_FILE" -d extracted_project
+              FOUND=$(find ./extracted_project -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
+            fi
+          fi
+          if [ -z "$FOUND" ]; then
+            echo "ERROR: Na settings.gradle.kts mila, na koi sahi Android ZIP!"
             find . -maxdepth 3
             exit 1
           fi
@@ -48,6 +57,8 @@ jobs:
             echo "Downloading MediaPipe hand_landmarker.task..."
             curl -fSL -o "$MODEL_PATH" \
               "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+          else
+            echo "Model already exists in assets."
           fi
           ls -lh "$MODEL_PATH"
 
@@ -59,5 +70,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: HandMotion-Debug-APK
-          path: "${{ steps.locate.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk"
+          path: ${{ steps.locate.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
